@@ -44,7 +44,7 @@ class Multimedia {
   }
 
   // Actualizar estado por admin
-  static async updateEstado(mul_id, estado_revision, razon = null) {
+  static async updateEstado(mul_id, estado_revision, motivoRechazo ) {
     const query = `
       UPDATE Multimedia
       SET 
@@ -57,7 +57,31 @@ class Multimedia {
     const values = [
       estado_revision,
       estado_revision === 'aceptado',
-      razon,
+      motivoRechazo,
+      mul_id
+    ];
+
+    try {
+      const result = await pool.query(query, values);
+      return result.rows[0];
+    } catch (error) {
+      throw new Error(`Error al actualizar estado de multimedia: ${error.message}`);
+    }
+  }
+   static async updateEstadoRechazado(mul_id, estado_revision, motivoRechazo ) {
+    const query = `
+      UPDATE Multimedia
+      SET 
+        estado_revision = $1,
+        mul_estado = $2,
+        mul_razon_rechazo = $3
+      WHERE mul_id = $4
+      RETURNING *;
+    `;
+    const values = [
+      estado_revision,
+      estado_revision === 'rechazado',
+      motivoRechazo,
       mul_id
     ];
 

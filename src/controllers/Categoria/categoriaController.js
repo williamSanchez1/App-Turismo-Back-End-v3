@@ -4,10 +4,14 @@ const pool = require('../../config/db').pool;
 // Esquema de validación para crear una categoría
 const categoriaCreateSchema = Joi.object({
   catnombre: Joi.string().min(3).max(254).required(),
-  caticono: Joi.string().min(3).max(254).required(),
-  
+ 
   catestado: Joi.boolean().optional().default(true),
-  
+   cat_tipo: Joi.string().valid('principal', 'derivada').required(),
+  catid_padre: Joi.number().when('cat_tipo', {
+    is: 'derivada',
+    then: Joi.required(),
+    otherwise: Joi.forbidden()
+  })
 
 });
 
@@ -143,52 +147,62 @@ obtenerCategoriasConLugaresv2 : async (req, res) => {
   },
 
   crearCategoria: async (req, res) => {
-    try {
-      // Validar los datos de entrada
-      const { error, value } = categoriaCreateSchema.validate(req.body);
-      if (error) {
-        console.error(`Error de validación:`, error.details[0].message); // Log de depuración
-        return res.status(400).json({ message: error.details[0].message });
-      }
-
-      const { catnombre, catestado,caticono, } = value;
-      console.log(`Creando categoría con datos:`, req.body); // Log de depuración
-      const nuevaCategoria = await CategoriaModel.postCategoria(catnombre,catestado,caticono);
-      console.log(`Nueva categoría creada:`, nuevaCategoria); // Log de depuración
-      res.status(201).json(nuevaCategoria);
-    } catch (err) {
-      console.error(`Error interno del servidor:`, err.message); // Log de depuración
-      res.status(500).send('Server error');
+  try {
+    // Validar datos de entrada
+    const { error, value } = categoriaCreateSchema.validate(req.body);
+    if (error) {
+      return res.status(400).json({ message: error.details[0].message });
     }
-  },
 
-  actualizarCategoria: async (req, res) => {
-    try {
-      const catid = parseInt(req.params.catid, 10); // Convertir a entero
-      console.log(`Actualizando categoría con ID: ${catid} y datos:`, req.body); // Log de depuración
+    const nuevaCategoria = await CategoriaModel.postCategoria(value);
+    res.status(201).json(nuevaCategoria);
+  } catch (err) {
+    console.error(`Error interno del servidor:`, err.message);
+    res.status(500).send('Server error');
+  }
+},
 
-      // Validar los datos de entrada
-      const { error, value } = categoriaUpdateSchema.validate(req.body);
-      if (error) {
-        console.error(`Error de validación:`, error.details[0].message); // Log de depuración
-        return res.status(400).json({ message: error.details[0].message });
-      }
+ actualizarCategoria: async (req, res) => {
+  try {
+    const catid = parseInt(req.params.catid, 10);
+    const { catnombre, catestado, cat_tipo, catid_padre } = req.body;
 
-      const { catnombre, catestado,caticono } = value;
-
-      const categoriaActualizada = await CategoriaModel.putCategoria(catid, catnombre, catestado,caticono);
-      console.log(`Categoría actualizada:`, categoriaActualizada); // Log de depuración
-
-      if (categoriaActualizada) {
-        res.status(200).json(categoriaActualizada);
-      } else {
-        res.status(404).json({ message: 'Categoría no encontrada' });
-      }
-    } catch (err) {
-      console.error(`Error interno del servidor:`, err.message); // Log de depuración
-      res.status(500).send('Server error');
+    // Validación básica manual (en caso de no usar Joi)
+    if (!catnombre || cat_tipo === undefined) {
+      return res.status(400).json({ message: 'catnombre y cat_tipo son obligatorios' });
     }
-  },
+
+    if (cat_tipo === 'principal' && catid_padre !== undefined) {
+      return res.status(400).json({
+        message: 'Una categoría principal no puede tener catid_padre'
+      });
+    }
+
+    if (cat_tipo === 'derivada' && !catid_padre) {
+      return res.status(400).json({
+        message: 'catid_padre es obligatorio para las categorías derivadas'
+      });
+    }
+
+    // Llamamos al modelo con todos los datos
+    const categoriaActualizada = await CategoriaModel.putCategoria(
+      catid,
+      catnombre,
+      catestado ?? true,
+      cat_tipo,
+      catid_padre ?? null
+    );
+
+    if (!categoriaActualizada) {
+      return res.status(404).json({ message: 'Categoría no encontrada' });
+    }
+
+    res.status(200).json(categoriaActualizada);
+  } catch (err) {
+    console.error(`Error interno del servidor:`, err.message);
+    res.status(500).send('Server error');
+  }
+},
 
   eliminarCategoriaLogica: async (req, res) => {
     try {
@@ -207,7 +221,76 @@ obtenerCategoriasConLugaresv2 : async (req, res) => {
       console.error(`Error interno del servidor:`, err.message); // Log de depuración
       res.status(500).send('Server error');
     }
-  }
-};
+  },
+  //filtros
 
+   getLugaresPorCategoriaPrincipal: async (req, res) => {
+    try {
+      const { catid } = req.params;
+    console.log("da",catid)
+
+
+    const lugares = await CategoriaModel.getLugaresByCategorias([parseInt(catid)]);
+          if (!lugares || lugares.length === 0) {
+            return res.status(404).json({ mensaje: 'No se encontraron lugares.' });
+          }
+
+          // ✅ Evitar errores por estructuras circulares
+          return res.status(200).json(JSON.parse(JSON.stringify(lugares)));
+
+        } catch (error) {
+          console.error('Error al obtener lugares:', error.message);
+          return res.status(500).json({ error: 'Error interno del servidor' });
+        }
+      },
+
+      filtrarPorSubcategoriasExactas: async (req, res) => {
+      try {
+        const { subcategorias } = req.query;
+
+        // Validación básica
+        if (!subcategorias || !Array.isArray(subcategorias) && isNaN(parseInt(subcategorias))) {
+          return res.status(400).json({ mensaje: 'Debe proporcionar una lista válida de subcategorías' });
+        }
+
+        const categoriaIds = Array.isArray(subcategorias)
+          ? subcategorias.map(id => parseInt(id))
+          : [parseInt(subcategorias)];
+
+        const lugares = await CategoriaModel.getLugaresByCategorias(categoriaIds);
+
+        if (!lugares || lugares.length === 0) {
+          return res.status(404).json({ mensaje: 'No se encontraron lugares con esas subcategorías.' });
+        }
+
+        return res.status(200).json(lugares);
+      } catch (error) {
+        console.error('Error al obtener lugares:', error.message);
+        return res.status(500).json({ error: 'Error interno del servidor' });
+      }
+    },
+    getSubcategoriasDerivadas:async (req, res)=> {
+      const { catid } = req.params;
+
+      try {
+        const subcategorias = await CategoriaModel.getSubcategoriasDerivadas(parseInt(catid));
+        return res.json(subcategorias);
+      } catch (error) {
+        console.error('Error al obtener subcategorías:', error.message);
+        return res.status(500).send('Server error');
+      }
+    
+    },
+    getCategoriasPrincipales : async (req, res) => {
+      try {
+        const categorias = await CategoriaModel.getCategoriasPrincipales();
+        res.status(200).json(categorias);
+      } catch (error) {
+        console.error('Error al obtener categorías principales:', error.message);
+        res.status(500).json({ error: 'No se pudieron obtener las categorías principales' });
+      }
+    }
+  };
+
+    
 module.exports = CategoriaController;

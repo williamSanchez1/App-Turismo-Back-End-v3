@@ -25,8 +25,7 @@ class LugarTuristico {
         g.geo_radio_busqueda,
         json_agg(json_build_object(
           'catId', c.catid,
-          'catNombre', c.catnombre,
-          'caticono', c.caticono
+          'catNombre', c.catnombre
         )) FILTER (WHERE c.catid IS NOT NULL) AS categorias
       FROM LugarTuristico lt
       LEFT JOIN Geolocalizacion g ON lt.geoid = g.geoId
@@ -180,8 +179,7 @@ class LugarTuristico {
           g.geoLongitud,
           json_agg(json_build_object(
             'catid', c.catid,
-            'catnombre', c.catnombre,
-            'caticono', c.caticono
+            'catnombre', c.catnombre
           )) FILTER (WHERE c.catid IS NOT NULL) AS categorias
         FROM LugarTuristico lt
         LEFT JOIN Geolocalizacion g ON lt.geoid = g.geoId
@@ -241,8 +239,7 @@ class LugarTuristico {
         (
           SELECT COALESCE(json_agg(DISTINCT jsonb_build_object(
             'catid', c.catid,
-            'catnombre', c.catnombre,
-            'caticono', c.caticono
+            'catnombre', c.catnombre
           )), '[]')
           FROM Lugar_Categoria lc
           JOIN Categoria c ON lc.catid = c.catid
@@ -294,9 +291,7 @@ class LugarTuristico {
         g.geo_radio_busqueda,
         json_agg(json_build_object(
           'catId', c.catid,
-          'catNombre', c.catnombre,
-          'catEstado', c.catestado,
-          'caticono', c.caticono
+          'catNombre', c.catnombre
         )) FILTER (WHERE c.catid IS NOT NULL) AS categorias,
         json_agg(json_build_object(
           'mul_id', m.mul_id,
@@ -363,8 +358,7 @@ class LugarTuristico {
         json_agg(json_build_object(
           'catId', c.catid,
           'catNombre', c.catnombre,
-          'catEstado', c.catestado,
-          'caticono', c.caticono
+          'catEstado', c.catestado
         )) FILTER (WHERE c.catid IS NOT NULL) AS categorias
       FROM LugarTuristico lt
       LEFT JOIN Geolocalizacion g ON lt.geoid = g.geoId
@@ -417,8 +411,7 @@ class LugarTuristico {
       (
         SELECT COALESCE(json_agg(DISTINCT jsonb_build_object(
           'catid', c.catid,
-          'catnombre', c.catnombre,
-          'caticono', c.caticono
+          'catnombre', c.catnombre
         )), '[]')
         FROM Lugar_Categoria lc
         JOIN Categoria c ON lc.catid = c.catid
@@ -470,8 +463,8 @@ static async filtrarPorCategorias(categorias) {
       (
         SELECT COALESCE(json_agg(DISTINCT jsonb_build_object(
           'catid', c.catid,
-          'catnombre', c.catnombre,
-          'caticono', c.caticono
+          'catnombre', c.catnombre
+          
         )), '[]')
         FROM Lugar_Categoria lc
         JOIN Categoria c ON lc.catid = c.catid

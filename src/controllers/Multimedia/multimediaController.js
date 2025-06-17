@@ -31,51 +31,63 @@ const MultimediaController = {
     }
   },
 
-  procesarAccionMultimedia: async (req, res) => {
-    const { mul_id, accion } = req.params;
-    const razon = req.query.razon || null;
+
+aprobarMultimedia:async (req, res) => {
+  const { mul_id } = req.params;
+  try {
+    // Aprobamos la multimedia
+    const multimedia = await MultimediaModel.updateEstado(mul_id, 'aceptado');
+
+    // Obtener lugar turístico y usuario
+    const lugarTuristico = await LugarTuristicoModel.findById(multimedia.lutuid);
+    const userid = lugarTuristico.userid;
+
+    // Preparar mensaje
+    const fechaSolicitud = new Date(multimedia.fecha_creacion).toLocaleDateString('es-ES');
+    const mensajeNotificacion = `Tu solicitud de registro de la multimedia de tipo ${multimedia.mul_tipo} solicitada el día ${fechaSolicitud} para "${lugarTuristico.lututitulo}" fue aceptada.`;
+
+    // Enviar notificación
+    await NotificacionModel.crearNotificacion(userid, mensajeNotificacion);
+
+    return res.json({
+      message: 'Multimedia aprobada exitosamente',
+      data: multimedia
+    });
+  } catch (error) {
+    console.error('Error al aprobar multimedia:', error.message);
+    return res.status(500).json({ error: error.message });
+  }
+},
+rechazarMultimedia: async (req, res) => {
+
+  const { mul_id } = req.params;
+  const { motivoRechazo } = req.body;
   
-    const estado_revision = accion === 'aprobar' ? 'aceptado' : 'rechazado';
-  
-    try {
-      const multimedia = await MultimediaModel.updateEstado(mul_id, estado_revision, razon);
-  
-      const lugarTuristico = await LugarTuristicoModel.findById(multimedia.lutuid);
-      const userid = lugarTuristico.userid;
-  
-      let mensajeNotificacion = '';
-  
-      if (accion === 'aprobar') {
-        const fechaSolicitud = new Date(multimedia.fecha_creacion).toLocaleDateString('es-ES');
-        mensajeNotificacion = `Tu solicitud de registro de la multimedia de tipo ${multimedia.mul_tipo} solicitada el día ${fechaSolicitud} para 
-                              ${lugarTuristico.lututitulo} fue aceptada.`;
-      } else {
-        mensajeNotificacion = `Tu solicitud de registro de la multimedia de tipo ${multimedia.mul_tipo} ha sido rechazada, para ${lugarTuristico.lututitulo}. Motivo: ${razon}.
-         Para mas información comunicate al :veronica.cerpa@cotacachi.gob.ec 
-        `;
-      }
-  
-      // Enviar notificación
-      await NotificacionModel.crearNotificacion(userid, mensajeNotificacion);
-  
-      return res.json({
-        message: `Multimedia ${accion} exitosamente`,
-        data: multimedia
-      });
-    } catch (error) {
-      console.error('Error al procesar acción:', error.message);
-      return res.status(500).json({ error: 'Error al procesar acción' });
-    }
-  },
 
+  try {
+    // Actualizar estado de la multimedia
+    const multimedia = await MultimediaModel.updateEstadoRechazado(mul_id, 'rechazado', motivoRechazo);
 
+    // Obtener lugar turístico y usuario
+    const lugarTuristico = await LugarTuristicoModel.findById(multimedia.lutuid);
+    const userid = lugarTuristico.userid;
 
+    // Mensaje de notificación
+    const mensaje = `Tu solicitud de registro de la multimedia de tipo "${multimedia.mul_tipo}" ha sido rechazada para "${lugarTuristico.lututitulo}". Motivo: ${motivoRechazo}. Para mas información comunicate al :veronica.cerpa@cotacachi.gob.ec `;
 
+    // Enviar notificación
+    await NotificacionModel.crearNotificacion(userid, mensaje);
 
+    return res.json({
+      message: 'Multimedia rechazada correctamente.',
+      data: multimedia
+    });
 
-
-
-
+  } catch (error) {
+    console.error('Error al rechazar multimedia:', error.message);
+    return res.status(500).json({ error: error.message });
+  }
+},
   agregarMultimedia: async (req, res) => {
     const { lutuid } = req.params;
     const { multimediaList } = req.body;

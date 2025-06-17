@@ -37,7 +37,7 @@ app.use(cors({
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
     allowedHeaders: ['Content-Type', 'Authorization']
 }));
-app.use(express.json()); // Parseo de JSON
+app.use(express.json({ limit: '10mb' }));
 app.use(bodyParser.json());
 
 

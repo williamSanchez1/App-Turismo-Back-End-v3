@@ -49,8 +49,10 @@ router.get('/multimedia/:lutuid', MultimediaController.obtenerMultimediaPorLugar
 router.put('/multimedia/:mul_id', verifyToken,isClient, MultimediaController.editarMultimedia);
 router.delete('/multimedia/:mul_id', verifyToken,isClient, MultimediaController.eliminarMultimedia);
 // Solo definimos la ruta y pasamos el handler del controlador
-router.put('/multimedia/:mul_id/:accion', verifyToken, isAdmin, MultimediaController.procesarAccionMultimedia);
-
+// Ruta para aprobar multimedia
+router.put('/multimedia/:mul_id/aprobar', verifyToken, isAdmin, MultimediaController.aprobarMultimedia);
+// Ruta para rechazar multimedia (requiere motivo)
+router.put('/multimedia/:mul_id/rechazar', verifyToken, isAdmin, MultimediaController.rechazarMultimedia);
 
     
 
