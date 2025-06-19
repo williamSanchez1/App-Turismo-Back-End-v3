@@ -2,7 +2,7 @@ const pool = require('../../config/db').pool;
 class Categoria {
     static async getAllCategorias() {
         try {
-          const result = await pool.query('SELECT * FROM Categoria ORDER BY catid DESC');
+          const result = await pool.query('SELECT * FROM Categoria ORDER BY catnombre ASC');
           return result.rows;
         } catch (error) {
           throw error;
@@ -12,7 +12,7 @@ class Categoria {
     
       static async getById(catid) {
         try {
-          const result = await pool.query('SELECT * FROM Categoria WHERE catid = $1', [catid]);
+          const result = await pool.query('SELECT * FROM Categoria WHERE catid = $1 ORDER BY catnombre ASC', [catid]);
           return result.rows[0]; // Devolver solo el primer resultado
         } catch (error) {
           throw error;

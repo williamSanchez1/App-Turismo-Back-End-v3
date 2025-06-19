@@ -26,7 +26,23 @@ const CalificacionController = {
     res.status(500).json({ message: 'Error interno del servidor' });
   }
 },
+verCalificaciones: async (req, res) => {
+  try {
+    const userId = req.user.userid; // obtenido desde verifyToken
+    const lugaresConCalificaciones = await CalificacionModel.getCalificacionesAgrupadasPorLugar(userId);
 
+    res.json({
+      success: true,
+      data: lugaresConCalificaciones
+    });
+  } catch (error) {
+    console.error('Error al obtener calificaciones:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Hubo un problema al cargar las calificaciones.'
+    });
+  }
+},
 
 // Crear calificación
 createCalificacionv2: async (req, res) => {

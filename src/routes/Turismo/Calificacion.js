@@ -7,7 +7,7 @@ const { verifyToken, isAdmin, isClient } = require('../../middleware/auth');
 // Listar calificaciones pendientes (solo admin)
 
 router.get('/calificaciones/pendientes', verifyToken, isAdmin, CalificacionController.listarCalificacionesPendientes);
-
+router.get('/mis-calificaciones', verifyToken, isClient, CalificacionController.verCalificaciones);
 
 router.get('/calificaciones/:calid', CalificacionController.getCalificacionById);
 router.get('/calificaciones/lugar/:lutuid', CalificacionController.listarCalificacionesPorLugar);

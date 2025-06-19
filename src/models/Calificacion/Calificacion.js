@@ -46,15 +46,62 @@ class Calificacion {
     const result = await pool.query(query, values);
     return result.rows[0];
   }
-  static async findByIDCalificacion(calid) {
-    const query=`SELECT * FROM calificacion WHERE calid=$1`;
-  try {
-        const result = await pool.query(query, [calid]);
-        return result.rows[0];
-      } catch (error) {
-        throw new Error(`Error al obtener La calificacion: ${error.message}`);
-      }
-  }
+  static async getCalificacionesAgrupadasPorLugar  (userId)  {
+  const query = `
+    SELECT 
+      l.*,
+      c.calid,
+      u.userNombre AS usuario_califica,
+      c.caliPuntaje,
+      c.caliComentario,
+      c.cali_estado_revision AS estado_revision,
+      C.cali_estado,
+      c.califecha
+    FROM Calificacion c
+    JOIN LugarTuristico l ON c.lutuid = l.lutuid
+    JOIN Usuario u ON c.userId = u.userId
+    WHERE l.userid = $1
+    ORDER BY l.lutuid, c.calid DESC;
+  `;
+  const result = await pool.query(query, [userId]);
+  
+  // Agrupamos por lutuid
+  const lugaresConCalificaciones = result.rows.reduce((acc, row) => {
+    const {
+      lutuid,
+      lututitulo,
+      calid,
+      usuario_califica,
+      calipuntaje,
+      calicomentario,
+      estado_revision,
+      cali_estado,
+      califecha
+    } = row;
+
+    if (!acc[lutuid]) {
+      acc[lutuid] = {
+        lutuid,
+        lututitulo,
+        calificaciones: []
+      };
+    }
+
+    acc[lutuid].calificaciones.push({
+      calid,
+      usuario_califica,
+      calipuntaje,
+      calicomentario,
+      estado_revision,
+      cali_estado,
+      califecha
+    });
+
+    return acc;
+  }, {});
+
+  return Object.values(lugaresConCalificaciones);
+}
 
 
   // Actualizar revisión
