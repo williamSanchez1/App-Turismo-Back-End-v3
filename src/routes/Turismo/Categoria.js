@@ -7,16 +7,16 @@ const { verifyToken, isAdmin, isClient } = require('../../middleware/auth');
 
 // Obtener todas las categorías
 router.get('/categoria', CategoriaController.obtenerCategorias);
-router.get('/lugarT-categoria/:catid', CategoriaController.obtenerLugarTPorCategorias);
+//--router.get('/lugarT-categoria/:catid', CategoriaController.obtenerLugarTPorCategorias);
 //router.get('/categorias-con-lugares', CategoriaController.obtenerCategoriasConLugares);
-router.get('/categorias-con-lugares', CategoriaController.obtenerCategoriasConLugaresv2);
+//--router.get('/categorias-con-lugares', CategoriaController.obtenerCategoriasConLugaresv2);
 ///filtros
 router.get('/categoria/principal/:catid', CategoriaController.getLugaresPorCategoriaPrincipal);
-router.get('/categoria/filtrar-por-subcategorias', CategoriaController.filtrarPorSubcategoriasExactas);
+router.get('/categoria/filtrar-por-subcategoriass', CategoriaController.filtrarPorSubcategoriasExactas);
 router.get('/categoria/derivadas/:catid', CategoriaController.getSubcategoriasDerivadas);
 router.get('/categoria/principal', verifyToken, isAdmin, CategoriaController.getCategoriasPrincipales);
 // Obtener una categoría por ID
-router.get('/categoria/:catid', CategoriaController.buscarPorId);
+//router.get('/categoria/:catid', CategoriaController.buscarPorId);
 
 // Crear una nueva categoría
 router.post('/categoria', verifyToken,isAdmin, CategoriaController.crearCategoria);

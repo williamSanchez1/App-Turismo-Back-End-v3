@@ -201,7 +201,7 @@ static async findById(lutuid) {
 static async findByIdCalificacion(calid) {
   const query = `
     SELECT * FROM calificacion 
-    WHERE calid = $1 AND cali_estado = TRUE;
+    WHERE calid = $1;
   `;
   const result = await pool.query(query, [calid]);
   return result.rows[0];

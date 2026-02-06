@@ -1,7 +1,7 @@
 // const NoticiasModel = require('../../models/Noticia/Noticia');
  const NoticiasModel= require("../../models/Noticia/Noticia");
  const pool = require('../../config/db').pool;
-
+const { traducirTexto } = require('../../utils/translator');
  const createNoticia = async (req, res) => {
   try {
     const { userid } = req.user; // desde el token
@@ -22,15 +22,53 @@
 
   
   
-  const getAllNoticias = async (req, res) => {
-    try {
-      const noticias = await NoticiasModel.getAllActive();
-      res.json(noticias);
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ message: 'Error al obtener noticias' });
-    }
-  };
+ const getAllNoticias = async (req, res) => {
+  try {
+    const lang = req.query.lang || 'es';
+
+    const noticias = await NoticiasModel.getAllActive();
+
+    const noticiasTraducidas = await Promise.all(
+      noticias.map(async (noticia) => {
+        // 🔹 Categorías traducidas
+        let categoriasTraducidas = noticia.categorias;
+
+        if (lang !== 'es' && Array.isArray(noticia.categorias)) {
+          categoriasTraducidas = await Promise.all(
+            noticia.categorias.map(async (cat) => ({
+              ...cat,
+              catnombre: await traducirTexto(cat.catnombre, lang),
+            }))
+          );
+        }
+
+        return {
+          ...noticia,
+
+          // 🔹 Título
+          noti_titulo:
+            lang === 'es'
+              ? noticia.noti_titulo
+              : await traducirTexto(noticia.noti_titulo, lang),
+
+          // 🔹 Descripción
+          noti_descripcion:
+            lang === 'es'
+              ? noticia.noti_descripcion
+              : await traducirTexto(noticia.noti_descripcion, lang),
+
+          categorias: categoriasTraducidas,
+        };
+      })
+    );
+
+    res.json(noticiasTraducidas);
+
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Error al obtener noticias' });
+  }
+};
   const getAllVigentes = async (req, res) => {
     try {
       const noticias = await NoticiasModel.getAllActivasAdmin();
@@ -42,27 +80,101 @@
   };
 
   const getAllInactivas = async (req, res) => {
-    try {
-      const noticias = await NoticiasModel.getAllInactive();
-      res.json(noticias);
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ message: 'Error al obtener noticias inactivas' });
-    }
-  };
+  try {
+    const lang = req.query.lang || 'es';
+
+    const noticias = await NoticiasModel.getAllInactive();
+
+    const noticiasTraducidas = await Promise.all(
+      noticias.map(async (noticia) => {
+
+        // 🔹 Categorías
+        let categoriasTraducidas = noticia.categorias;
+
+        if (lang !== 'es' && Array.isArray(noticia.categorias)) {
+          categoriasTraducidas = await Promise.all(
+            noticia.categorias.map(async (cat) => ({
+              ...cat,
+              catnombre: await traducirTexto(cat.catnombre, lang),
+            }))
+          );
+        }
+
+        return {
+          ...noticia,
+
+          // 🔹 Título
+          noti_titulo:
+            lang === 'es'
+              ? noticia.noti_titulo
+              : await traducirTexto(noticia.noti_titulo, lang),
+
+          // 🔹 Descripción
+          noti_descripcion:
+            lang === 'es'
+              ? noticia.noti_descripcion
+              : await traducirTexto(noticia.noti_descripcion, lang),
+
+          categorias: categoriasTraducidas,
+        };
+      })
+    );
+
+    res.json(noticiasTraducidas);
+
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Error al obtener noticias inactivas' });
+  }
+};
   
   const getNoticiaById = async (req, res) => {
-    try {
-      const noticia = await NoticiasModel.getById(req.params.noti_id);
-      if (!noticia) {
-        return res.status(404).json({ message: 'Noticia no encontrada' });
-      }
-      res.json(noticia);
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ message: 'Error al obtener noticia' });
+  try {
+    const lang = req.query.lang || 'es';
+
+    const noticia = await NoticiasModel.getById(req.params.noti_id);
+
+    if (!noticia) {
+      return res.status(404).json({ message: 'Noticia no encontrada' });
     }
-  };
+
+    // 🔹 Categorías
+    let categoriasTraducidas = noticia.categorias;
+
+    if (lang !== 'es' && Array.isArray(noticia.categorias)) {
+      categoriasTraducidas = await Promise.all(
+        noticia.categorias.map(async (cat) => ({
+          ...cat,
+          catnombre: await traducirTexto(cat.catnombre, lang),
+        }))
+      );
+    }
+
+    const noticiaTraducida = {
+      ...noticia,
+
+      // 🔹 Título
+      noti_titulo:
+        lang === 'es'
+          ? noticia.noti_titulo
+          : await traducirTexto(noticia.noti_titulo, lang),
+
+      // 🔹 Descripción
+      noti_descripcion:
+        lang === 'es'
+          ? noticia.noti_descripcion
+          : await traducirTexto(noticia.noti_descripcion, lang),
+
+      categorias: categoriasTraducidas,
+    };
+
+    res.json(noticiaTraducida);
+
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Error al obtener noticia' });
+  }
+};
   const updateNoticia = async (req, res) => {
     try {
       console.group('Datos recibidos en backend');

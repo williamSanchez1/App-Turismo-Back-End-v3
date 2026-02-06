@@ -21,9 +21,10 @@ const notificacionRoutes = require('./routes/Turismo/Notificacion');
 const eventoRoutes = require('./routes/Turismo/evento');
 const rolRoutes = require('./routes/Turismo/RolRoutes');
 const noticiaRoutes = require('./routes/Turismo/noticiaRoutes');
+const enlace_lugar = require('./routes/Turismo/enlace_lugar');
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 3000;
 
 // Middleware
 //app.use(cors()); // Habilita CORS
@@ -60,7 +61,7 @@ app.use('/api', notificacionRoutes);
 app.use('/api', eventoRoutes);
 app.use('/api',rolRoutes);
 app.use('/api',noticiaRoutes);
-
+app.use('/api',enlace_lugar);
 // Servir archivos estáticos desde la carpeta "uploads"
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 

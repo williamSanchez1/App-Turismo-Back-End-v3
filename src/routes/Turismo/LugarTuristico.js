@@ -3,9 +3,9 @@ const router = express.Router();
 const LugarTuristicoController = require('../../controllers/LugarTuristico/lugarturisticoController');
 const { verifyToken, isAdmin, isClient } = require('../../middleware/auth');
 // Obtener todos los lugares turísticos
-router.get('/lugarT', LugarTuristicoController.obtenerLugaresTuristicos);
-router.get('/lugares-turisticos', LugarTuristicoController.getAll);
-router.get('/lugares-turisticos/:lutuid', LugarTuristicoController.getById); // Opcional, para detalles
+router.get('/lugarTT', LugarTuristicoController.obtenerLugaresTuristicos);
+router.get('/lugares-turisticosv1', LugarTuristicoController.getAll);
+router.get('/lugares-turisticos/:lutuid', LugarTuristicoController.getById); 
 //filtros:
 router.get('/lugarT/buscar', LugarTuristicoController.buscarPorNombre);
 router.get('/lugarT/filtrar-por-categorias', LugarTuristicoController.filtrarPorCategorias);
@@ -15,7 +15,7 @@ router.get('/lugares/:userid', verifyToken,isClient, LugarTuristicoController.ob
 router.put('/lugares/:lutuid', verifyToken,isClient, LugarTuristicoController.editarLugarTuristico);
 router.delete('/lugares/:lutuid', verifyToken, isClient,LugarTuristicoController.eliminarLugarTuristico);
 
-
+    
 
 
 

@@ -2,7 +2,7 @@ const EventoModel = require('../../models/Evento/Evento');
 const LugarTuristicoModel = require('../../models/LugarTuristico/LugarTuristico');
 const NotificacionModel = require('../../models/Notificacion/Notificacion');
 
-
+const { traducirTexto } = require('../../utils/translator');
 const { verifyToken } = require('../../middleware/auth');
 const pool = require('../../config/db').pool;
 
@@ -71,11 +71,42 @@ exports.obtenerSolicitudesEventos = async (req, res) => {
 };
 exports.obtenerTodosLosEventos = async (req, res) => {
   try {
+    const lang = req.query.lang || 'es';
+
     const eventos = await EventoModel.obtenerTodosLosEventos();
-    res.status(200).json(eventos);
+
+    const eventosTraducidos = await Promise.all(
+      eventos.map(async (evento) => ({
+        ...evento,
+
+        // 🔹 Nombre del evento
+        eve_nombre:
+          lang === 'es'
+            ? evento.eve_nombre
+            : await traducirTexto(evento.eve_nombre, lang),
+
+        // 🔹 Descripción del evento
+        eve_descripcion:
+          lang === 'es'
+            ? evento.eve_descripcion
+            : await traducirTexto(evento.eve_descripcion, lang),
+
+        // 🔹 Título del lugar turístico
+        lututitulo:
+          lang === 'es'
+            ? evento.lututitulo
+            : await traducirTexto(evento.lututitulo, lang),
+      }))
+    );
+
+    res.status(200).json(eventosTraducidos);
+
   } catch (error) {
     console.error(error);
-    res.status(500).json({ message: 'Error al obtener todos los eventos.', error: error.message });
+    res.status(500).json({
+      message: 'Error al obtener todos los eventos.',
+      error: error.message
+    });
   }
 };
 exports.obtenerTodosLosEventosPendientes = async (req, res) => {

@@ -3,7 +3,7 @@ const LugarTuristicoModel = require('../../models/LugarTuristico/LugarTuristico'
 const NotificacionModel = require('../../models/Notificacion/Notificacion');
 
 
-
+const { traducirTexto } = require('../../utils/translator');
 
 const CalificacionController = {
   listarCalificacionesPendientes: async (req, res) => {
@@ -125,7 +125,7 @@ revisarCalificacion: async (req, res) => {
       return res.status(400).json({ message: 'Decisión inválida' });
     }
 
-    const calificacion = await CalificacionModel.findByIDCalificacion(calid);
+    const calificacion = await CalificacionModel.findByIdCalificacion(calid);
 
     console.log('Buscando calificación con ID:', calid);
     console.log('Resultado de findById:', calificacion);
@@ -213,35 +213,47 @@ revisarCalificacion: async (req, res) => {
 listarCalificacionesPorLugar: async (req, res) => {
   try {
     const { lutuid } = req.params;
+    const { lang = 'es' } = req.query;
 
-    // Validar que se haya proporcionado un ID de lugar turístico
     if (!lutuid) {
-      return res.status(400).json({ message: 'El ID del lugar turístico es requerido' });
+      return res.status(400).json({
+        message: 'El ID del lugar turístico es requerido'
+      });
     }
 
-    // Obtener las calificaciones del lugar turístico
     const calificaciones = await CalificacionModel.findAllByLugar(lutuid);
 
-    // Si no hay calificaciones, devolver un mensaje informativo
-    if (calificaciones.length === 0) {
-      return res.status(200).json({ message: 'No hay calificaciones disponibles para este lugar turístico', calificaciones: [] });
+    if (!calificaciones || calificaciones.length === 0) {
+      return res.status(200).json({
+        message: 'No hay calificaciones disponibles para este lugar turístico',
+        calificaciones: []
+      });
     }
 
-    // Devolver las calificaciones
-     // Devolver las calificaciones con fecha formateada
-     res.status(200).json({
+    // 🌍 TRADUCIR COMENTARIOS
+    const calificacionesTraducidas = await Promise.all(
+      calificaciones.map(async (cali) => ({
+        ...cali,
+        calicomentario:
+          lang === 'es'
+            ? cali.calicomentario
+            : await traducirTexto(cali.calicomentario, lang)
+      }))
+    );
+
+    return res.status(200).json({
       message: 'Calificaciones obtenidas exitosamente',
-      calificaciones:{
-        calificaciones
-      }
-      
+      calificaciones: calificacionesTraducidas
     });
+
   } catch (error) {
     console.error('Error al listar calificaciones:', error);
-    res.status(500).json({ message: 'Error al obtener las calificaciones', error: error.message });
+    res.status(500).json({
+      message: 'Error al obtener las calificaciones',
+      error: error.message
+    });
   }
-},
-getCalificacionById :async (req, res) => {
+},getCalificacionById :async (req, res) => {
   try {
     const { calid } = req.params; // Obtiene el ID de los parámetros de la URL
     const calificacion = await CalificacionModel.findByIdCalificacion(calid);

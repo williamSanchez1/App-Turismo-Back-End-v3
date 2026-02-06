@@ -1,5 +1,6 @@
 const NotificacionModel = require("../../models/Notificacion/Notificacion");
 
+const { traducirTexto } = require('../../utils/translator');
 
 const NotificacionController = {
     // Crear una nueva notificación
@@ -32,16 +33,29 @@ const NotificacionController = {
       }
     },
     // Obtener notificaciones de un usuario
-    obtenerNotificacionesPorUsuario:async (req, res)=> {
-      const { userid } = req.params;
-  
-      try {
-        const notificaciones = await NotificacionModel.obtenerNotificacionesPorUsuario(userid);
-        res.status(200).json(notificaciones);
-      } catch (error) {
-        res.status(500).json({ error: error.message });
-      }
-    },
+    obtenerNotificacionesPorUsuario: async (req, res) => {
+  const { userid } = req.params;
+  const lang = req.query.lang || 'es';
+
+  try {
+    const notificaciones = await NotificacionModel.obtenerNotificacionesPorUsuario(userid);
+
+    const notificacionesTraducidas = await Promise.all(
+      notificaciones.map(async (noti) => ({
+        ...noti,
+        men_mensaje:
+          lang === 'es'
+            ? noti.men_mensaje
+            : await traducirTexto(noti.men_mensaje, lang),
+      }))
+    );
+
+    res.status(200).json(notificacionesTraducidas);
+
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+},
   
     // Marcar una notificación como leída
     marcarComoLeida:async (req, res) =>{

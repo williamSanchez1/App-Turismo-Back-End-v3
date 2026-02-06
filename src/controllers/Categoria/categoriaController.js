@@ -1,6 +1,7 @@
 const CategoriaModel = require("../../models/Categoria/Categoria");
 const Joi = require('joi'); // Para validar datos
 const pool = require('../../config/db').pool;
+const { traducirTexto } = require('../../utils/translator');
 // Esquema de validación para crear una categoría
 const categoriaCreateSchema = Joi.object({
   catnombre: Joi.string().min(3).max(254).required(),
@@ -23,15 +24,30 @@ const categoriaUpdateSchema = Joi.object({
 });
 
 const CategoriaController = {
-  obtenerCategorias: async (req, res) => {
-    try {
-      const categorias = await CategoriaModel.getAllCategorias();
-      res.status(200).json(categorias);
-    } catch (err) {
-      console.error(`Error interno del servidor:`, err.message); // Log de depuración
-      res.status(500).send('Server error');
-    }
-  },
+obtenerCategorias: async (req, res) => {
+  try {
+    const lang = req.query.lang || 'es';
+
+    const categorias = await CategoriaModel.getAllCategorias();
+
+    const categoriasTraducidas = await Promise.all(
+      categorias.map(async (cat) => ({
+        ...cat,
+        catnombre:
+          lang === 'es'
+            ? cat.catnombre
+            : await traducirTexto(cat.catnombre, lang),
+      }))
+    );
+
+    res.status(200).json(categoriasTraducidas);
+
+  } catch (error) {
+    console.error('Error al obtener categorías:', error.message);
+    res.status(500).json({ message: 'Server error' });
+  }
+},
+
   obtenerLugarTPorCategorias: async (req, res) => {
     try {
       const { catid } = req.params; // Usar req.params en lugar de req.query
@@ -223,64 +239,182 @@ obtenerCategoriasConLugaresv2 : async (req, res) => {
     }
   },
   //filtros
-
-   getLugaresPorCategoriaPrincipal: async (req, res) => {
-    try {
-      const { catid } = req.params;
-    console.log("da",catid)
-
+getLugaresPorCategoriaPrincipal: async (req, res) => {
+  try {
+    const { catid } = req.params;
+    const lang = req.query.lang || 'es';
 
     const lugares = await CategoriaModel.getLugaresByCategorias([parseInt(catid)]);
-          if (!lugares || lugares.length === 0) {
-            return res.status(404).json({ mensaje: 'No se encontraron lugares.' });
+
+    if (!lugares || lugares.length === 0) {
+      return res.status(404).json({ mensaje: 'No se encontraron lugares.' });
+    }
+
+    const lugaresTraducidos = await Promise.all(
+      lugares.map(async (lugar) => {
+
+        // 🔹 Traducir título y descripción
+        const tituloTraducido =
+          lang === 'es'
+            ? lugar.lututitulo
+            : await traducirTexto(lugar.lututitulo, lang);
+
+        const descripcionTraducida =
+          lang === 'es'
+            ? lugar.lutudescripcion
+            : await traducirTexto(lugar.lutudescripcion, lang);
+
+        // 🔹 Traducir nombres de categorías
+        let categoriasTraducidas = lugar.categorias;
+
+        if (lang !== 'es' && Array.isArray(lugar.categorias)) {
+          categoriasTraducidas = await Promise.all(
+            lugar.categorias.map(async (cat) => ({
+              ...cat,
+              catnombre: await traducirTexto(cat.catnombre, lang),
+            }))
+          );
+        }
+
+        return {
+          ...lugar,
+          lututitulo: tituloTraducido,
+          lutudescripcion: descripcionTraducida,
+          categorias: categoriasTraducidas,
+        };
+      })
+    );
+
+    return res.status(200).json(lugaresTraducidos);
+
+  } catch (error) {
+    console.error('Error al obtener lugares:', error.message);
+    return res.status(500).json({ error: 'Error interno del servidor' });
+  }
+
+  },
+filtrarPorSubcategoriasExactas: async (req, res) => {
+  try {
+    const { subcategorias, lang = 'es' } = req.query;
+
+    // 🛑 Validación
+    if (
+      !subcategorias ||
+      (!Array.isArray(subcategorias) && isNaN(parseInt(subcategorias)))
+    ) {
+      return res.status(400).json({
+        mensaje: 'Debe proporcionar una lista válida de subcategorías'
+      });
+    }
+
+    // 📌 Normalizar IDs
+    const categoriaIds = Array.isArray(subcategorias)
+      ? subcategorias.map(id => parseInt(id))
+      : [parseInt(subcategorias)];
+
+    // 🔍 Obtener lugares
+    const lugares = await CategoriaModel.getLugaresByCategorias(categoriaIds);
+
+    if (!lugares || lugares.length === 0) {
+      return res.status(404).json({
+        mensaje: 'No se encontraron lugares con esas subcategorías.'
+      });
+    }
+
+    // 🌍 TRADUCCIÓN
+    const lugaresTraducidos = await Promise.all(
+      lugares.map(async (lugar) => {
+
+        // 🟢 TÍTULO
+        const tituloTraducido =
+          lang === 'es'
+            ? lugar.lututitulo
+            : await traducirTexto(lugar.lututitulo, lang);
+
+        // 🟢 DESCRIPCIÓN
+        const descripcionTraducida =
+          lang === 'es'
+            ? lugar.lutudescripcion
+            : await traducirTexto(lugar.lutudescripcion, lang);
+
+        // 🟢 CATEGORÍAS
+        let categorias = lugar.categorias;
+
+        // ⚠️ PostgreSQL devuelve JSON como string
+        if (typeof categorias === 'string') {
+          try {
+            categorias = JSON.parse(categorias);
+          } catch (e) {
+            categorias = [];
           }
-
-          // ✅ Evitar errores por estructuras circulares
-          return res.status(200).json(JSON.parse(JSON.stringify(lugares)));
-
-        } catch (error) {
-          console.error('Error al obtener lugares:', error.message);
-          return res.status(500).json({ error: 'Error interno del servidor' });
-        }
-      },
-
-      filtrarPorSubcategoriasExactas: async (req, res) => {
-      try {
-        const { subcategorias } = req.query;
-
-        // Validación básica
-        if (!subcategorias || !Array.isArray(subcategorias) && isNaN(parseInt(subcategorias))) {
-          return res.status(400).json({ mensaje: 'Debe proporcionar una lista válida de subcategorías' });
         }
 
-        const categoriaIds = Array.isArray(subcategorias)
-          ? subcategorias.map(id => parseInt(id))
-          : [parseInt(subcategorias)];
+        let categoriasTraducidas = categorias;
 
-        const lugares = await CategoriaModel.getLugaresByCategorias(categoriaIds);
-
-        if (!lugares || lugares.length === 0) {
-          return res.status(404).json({ mensaje: 'No se encontraron lugares con esas subcategorías.' });
+        if (lang !== 'es' && Array.isArray(categorias)) {
+          categoriasTraducidas = await Promise.all(
+            categorias.map(async (cat) => ({
+              ...cat,
+              catnombre: await traducirTexto(cat.catnombre, lang),
+            }))
+          );
         }
 
-        return res.status(200).json(lugares);
-      } catch (error) {
-        console.error('Error al obtener lugares:', error.message);
-        return res.status(500).json({ error: 'Error interno del servidor' });
-      }
-    },
-    getSubcategoriasDerivadas:async (req, res)=> {
-      const { catid } = req.params;
+        // 🔁 RESPUESTA FINAL
+        return {
+          ...lugar,
+          lututitulo: tituloTraducido,
+          lutudescripcion: descripcionTraducida,
+          categorias: categoriasTraducidas,
+        };
+      })
+    );
 
-      try {
-        const subcategorias = await CategoriaModel.getSubcategoriasDerivadas(parseInt(catid));
-        return res.json(subcategorias);
-      } catch (error) {
-        console.error('Error al obtener subcategorías:', error.message);
-        return res.status(500).send('Server error');
-      }
-    
-    },
+    return res.status(200).json(lugaresTraducidos);
+
+  } catch (error) {
+    console.error('Error al obtener lugares:', error);
+    return res.status(500).json({
+      error: 'Error interno del servidor'
+    });
+  }
+},
+
+
+  getSubcategoriasDerivadas: async (req, res) => {
+  const { catid } = req.params;
+  const lang = req.query.lang || 'es';
+
+  try {
+    const subcategorias = await CategoriaModel.getSubcategoriasDerivadas(
+      parseInt(catid)
+    );
+
+    if (!subcategorias || subcategorias.length === 0) {
+      return res.status(404).json({
+        mensaje: 'No se encontraron subcategorías.'
+      });
+    }
+
+    // 🔥 TRADUCIR SOLO EL NOMBRE
+    const subcategoriasTraducidas = await Promise.all(
+      subcategorias.map(async (cat) => ({
+        ...cat,
+        catnombre:
+          lang === 'es'
+            ? cat.catnombre
+            : await traducirTexto(cat.catnombre, lang),
+      }))
+    );
+
+    return res.json(subcategoriasTraducidas);
+
+  } catch (error) {
+    console.error('Error al obtener subcategorías:', error.message);
+    return res.status(500).send('Server error');
+  }
+},
+
     getCategoriasPrincipales : async (req, res) => {
       try {
         const categorias = await CategoriaModel.getCategoriasPrincipales();

@@ -302,73 +302,78 @@ class Categoria {
 
         // Obtener lugares por lista de catid
      static async getLugaresByCategorias(categoriaIds) {
-  const query = `
-  WITH RECURSIVE categorias_derivadas AS (
-    SELECT catid FROM categoria WHERE catid = ANY($1)
-    UNION ALL
-    SELECT c.catid
-    FROM categoria c
-    INNER JOIN categorias_derivadas cd ON c.catid_padre = cd.catid
-  )
-  SELECT 
-    lt.lutuid,
-    lt.lututitulo,
-    lt.lutudescripcion,
-    lt.lutu_fecha,
-    lt.lutuHoraInicio,
-    lt.lutuHoraFin,
-    lt.lutupropietario,
-    lt.lututelefono,
-    lt.lutu_estado,
-    lt.lutucorreo,
-    lt.visitas,
-    g.geoid,
-    g.geoLatitud AS geo_latitud,
-    g.geoLongitud AS geo_longitud,
-    g.geo_direccion,
-    g.geo_tipo_lugar,
-    g.geo_radio_busqueda,
-    (
-      SELECT COALESCE(json_agg(DISTINCT jsonb_build_object(
-        'catid', c.catid,
-        'catnombre', c.catnombre
-      )), '[]')
-      FROM Lugar_Categoria lc
-      JOIN Categoria c ON lc.catid = c.catid
-      WHERE lc.lutuid = lt.lutuid
-    ) AS categorias,
-    (
-      SELECT COALESCE(json_agg(jsonb_build_object(
-        'mul_id', m.mul_id,
-        'mul_tipo', m.mul_tipo,
-        'mul_url', m.mul_url,
-        'mul_estado', m.mul_estado
-      ) ORDER BY m.mul_id), '[]')
-      FROM Multimedia m
-      WHERE m.lutuid = lt.lutuid
-    ) AS multimedia
-  FROM LugarTuristico lt
-  LEFT JOIN Geolocalizacion g ON lt.geoid = g.geoid
-  WHERE lt.lutu_estado = TRUE
-    AND EXISTS (
-      SELECT 1
-      FROM Lugar_Categoria lc
-      WHERE lc.lutuid = lt.lutuid
-        AND lc.catid IN (SELECT catid FROM categorias_derivadas)
-    )
-  GROUP BY 
-    lt.lutuid,
-    g.geoid
-  ORDER BY lt.lututitulo;
-`;
+      const query = `
+      WITH RECURSIVE categorias_derivadas AS (
+        SELECT catid FROM categoria WHERE catid = ANY($1)
+        UNION ALL
+        SELECT c.catid
+        FROM categoria c
+        INNER JOIN categorias_derivadas cd ON c.catid_padre = cd.catid
+      )
+      SELECT 
+        lt.lutuid,
+        lt.lututitulo,
+        lt.lutudescripcion,
+        lt.lutu_fecha,
+        lt.lutuHoraInicio,
+        lt.lutuHoraFin,
+        lt.lutupropietario,
+        lt.lututelefono,
+        lt.lutu_estado,
+        lt.lutucorreo,
+        lt.visitas,
+        g.geoid,
+        g.geoLatitud AS geo_latitud,
+        g.geoLongitud AS geo_longitud,
+        g.geo_direccion,
+        g.geo_tipo_lugar,
+        g.geo_radio_busqueda,
+        (
+          SELECT ca.ca_calificacion
+          FROM calificacion_admin ca
+          WHERE ca.lutuid = lt.lutuid
+        ) AS calificacion_admin,
+        (
+          SELECT COALESCE(json_agg(DISTINCT jsonb_build_object(
+            'catid', c.catid,
+            'catnombre', c.catnombre
+          )), '[]')
+          FROM Lugar_Categoria lc
+          JOIN Categoria c ON lc.catid = c.catid
+          WHERE lc.lutuid = lt.lutuid
+        ) AS categorias,
+        (
+          SELECT COALESCE(json_agg(jsonb_build_object(
+            'mul_id', m.mul_id,
+            'mul_tipo', m.mul_tipo,
+            'mul_url', m.mul_url,
+            'mul_estado', m.mul_estado
+          ) ORDER BY m.mul_id), '[]')
+          FROM Multimedia m
+          WHERE m.lutuid = lt.lutuid
+        ) AS multimedia
+      FROM LugarTuristico lt
+      LEFT JOIN Geolocalizacion g ON lt.geoid = g.geoid
+      WHERE lt.lutu_estado = TRUE
+        AND EXISTS (
+          SELECT 1
+          FROM Lugar_Categoria lc
+          WHERE lc.lutuid = lt.lutuid
+            AND lc.catid IN (SELECT catid FROM categorias_derivadas)
+        )
+      GROUP BY 
+        lt.lutuid,
+        g.geoid
+      ORDER BY lt.lututitulo;
+    `;
 
-  try {
-    const result = await pool.query(query, [categoriaIds]);
-    return result.rows;
-  } catch (error) {
-    console.error('Error al obtener lugares:', error.message);
-    throw new Error('No se pudieron obtener los lugares turísticos');
-  }
+      try {
+        const result = await pool.query(query, [categoriaIds]);
+        return result.rows;
+      } catch (error) {
+        console.error('Error al obtener lugares:', error.message);
+        throw new Error('No se pudieron obtener los lugares turísticos');
+      }
 }
 static async getSubcategoriasDerivadas(catid) {
   const query = `
